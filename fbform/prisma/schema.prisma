@@ -1,0 +1,263 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id             String        @id @default(cuid())
+  email          String        @unique
+  name           String?
+  passwordHash   String
+  role           Role          @default(STAFF)
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id])
+  submissions    Submission[]
+  emailLogs      EmailLog[]
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
+model Organization {
+  id        String     @id @default(cuid())
+  name      String
+  slug      String     @unique
+  logoUrl   String?
+  users     User[]
+  templates Template[]
+  students  Student[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model Template {
+  id              String         @id @default(cuid())
+  name            String
+  description     String?
+  schoolYear      String?
+  pdfPath         String
+  pdfOriginalName String
+  organizationId  String?
+  organization    Organization?  @relation(fields: [organizationId], references: [id])
+  pages           TemplatePage[]
+  submissions     Submission[]
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+}
+
+model TemplatePage {
+  id         String          @id @default(cuid())
+  templateId String
+  template   Template        @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  pageNumber Int
+  pageType   PageType        @default(INFORMATIVE)
+  title      String?
+  fields     TemplateField[]
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  @@unique([templateId, pageNumber])
+}
+
+model TemplateField {
+  id             String                 @id @default(cuid())
+  templatePageId String
+  templatePage   TemplatePage           @relation(fields: [templatePageId], references: [id], onDelete: Cascade)
+  label          String
+  fieldType      FieldType
+  dataMapping    String?
+  placeholder    String?
+  required       Boolean                @default(false)
+  options        Json?
+  x              Float
+  y              Float
+  width          Float
+  height         Float
+  fontSize       Int                    @default(11)
+  order          Int                    @default(0)
+  fieldValues    SubmissionFieldValue[]
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+}
+
+model Student {
+  id                String        @id @default(cuid())
+  fullName          String
+  firstName         String?
+  lastName          String?
+  dateOfBirth       DateTime?
+  age               Int?
+  gender            Gender?
+  grade             String?
+  socialSecurity    String?
+  email             String?
+  photoUrl          String?
+  lastSchool        String?
+  studiedAtFroebel  Boolean       @default(false)
+  lastAcademicYear  String?
+  hasSpecialistRecs Boolean       @default(false)
+  siblingsAtSchool  Int           @default(0)
+  organizationId    String?
+  organization      Organization? @relation(fields: [organizationId], references: [id])
+  guardians         Guardian[]
+  familyInfo        FamilyInfo?
+  submissions       Submission[]
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+}
+
+model Guardian {
+  id             String           @id @default(cuid())
+  studentId      String
+  student        Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  relationship   String
+  fullName       String
+  socialSecurity String?
+  email          String?
+  homePhone      String?
+  cellPhone      String?
+  workPhone      String?
+  workplace      String?
+  isPrimary      Boolean          @default(false)
+  savedSignature String?          @db.Text
+  pickupPersons  AuthorizedPickup[]
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+}
+
+model FamilyInfo {
+  id                     String   @id @default(cuid())
+  studentId              String   @unique
+  student                Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  homeAddress            String?
+  postalAddress          String?
+  householdSize          Int?
+  totalAnnualIncome      Float?
+  incomeFromWork         Boolean  @default(false)
+  incomeFromChildSupport Boolean  @default(false)
+  incomeFromPension      Boolean  @default(false)
+  incomeFromOther        Boolean  @default(false)
+  academicProgram        String?
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+}
+
+model AuthorizedPickup {
+  id           String   @id @default(cuid())
+  guardianId   String
+  guardian     Guardian @relation(fields: [guardianId], references: [id], onDelete: Cascade)
+  name         String
+  relationship String?
+  photoUrl     String?
+  createdAt    DateTime @default(now())
+}
+
+model Submission {
+  id               String                 @id @default(cuid())
+  templateId       String
+  template         Template               @relation(fields: [templateId], references: [id])
+  studentId        String?
+  student          Student?               @relation(fields: [studentId], references: [id])
+  userId           String
+  user             User                   @relation(fields: [userId], references: [id])
+  status           SubmissionStatus       @default(DRAFT)
+  fieldValues      SubmissionFieldValue[]
+  signatures       SubmissionSignature[]
+  generatedPdfPath String?
+  emailLogs        EmailLog[]
+  notes            String?
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+}
+
+model SubmissionFieldValue {
+  id           String        @id @default(cuid())
+  submissionId String
+  submission   Submission    @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  fieldId      String
+  field        TemplateField @relation(fields: [fieldId], references: [id])
+  value        String?       @db.Text
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@unique([submissionId, fieldId])
+}
+
+model SubmissionSignature {
+  id           String     @id @default(cuid())
+  submissionId String
+  submission   Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  fieldId      String?
+  dataUrl      String     @db.Text
+  appliedAt    DateTime   @default(now())
+}
+
+model EmailLog {
+  id           String      @id @default(cuid())
+  submissionId String
+  submission   Submission  @relation(fields: [submissionId], references: [id])
+  userId       String
+  user         User        @relation(fields: [userId], references: [id])
+  toEmails     String[]
+  subject      String
+  body         String      @db.Text
+  status       EmailStatus @default(PENDING)
+  errorMessage String?
+  sentAt       DateTime?
+  createdAt    DateTime    @default(now())
+}
+
+enum Role {
+  ADMIN
+  STAFF
+  VIEWER
+}
+
+enum PageType {
+  INFORMATIVE
+  FORM
+  AUTHORIZATION
+  SIGNATURE
+  MEDICAL
+  ECONOMIC
+  CHECKLIST
+  ANNEX
+}
+
+enum FieldType {
+  TEXT
+  TEXTAREA
+  DATE
+  NUMBER
+  PHONE
+  EMAIL_FIELD
+  ADDRESS
+  CHECKBOX
+  RADIO
+  DROPDOWN
+  SIGNATURE
+  INITIALS
+  IMAGE
+  OBSERVATIONS
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum SubmissionStatus {
+  DRAFT
+  COMPLETED
+  SENT
+  FAILED
+}
+
+enum EmailStatus {
+  PENDING
+  SENT
+  FAILED
+}
